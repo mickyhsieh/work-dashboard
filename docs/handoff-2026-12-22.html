@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作儀錶板 + AI Worker｜專案交接</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --text:#1f2937; --muted:#5b6574;
+    --line:#dfe3e8; --accent:#c2410c; --accent-soft:#fff1e8;
+    --code-bg:#f2f4f7; --ok:#166534; --warn:#92400e;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Segoe UI","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+    line-height:1.65; font-size:15px;
+  }
+  main{max-width:980px; margin:0 auto; padding:32px 20px 64px}
+  header{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:26px 28px; margin-bottom:18px;
+  }
+  h1{margin:0 0 6px; font-size:26px; letter-spacing:.2px}
+  .sub{color:var(--muted); font-size:14px; margin:0}
+  .badge{
+    display:inline-block; margin-top:14px; padding:5px 10px; border-radius:999px;
+    background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:700;
+  }
+  section{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:22px 26px; margin-bottom:16px;
+  }
+  h2{margin:0 0 12px; font-size:19px; border-left:4px solid var(--accent); padding-left:10px}
+  h3{margin:18px 0 8px; font-size:15px}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0; padding-left:22px}
+  li{margin:4px 0}
+  table{width:100%; border-collapse:collapse; margin:10px 0; font-size:14px}
+  th,td{border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top}
+  th{background:#f9fafb; white-space:nowrap}
+  code{
+    background:var(--code-bg); padding:1px 5px; border-radius:5px;
+    font-family:Consolas,"Cascadia Mono",monospace; font-size:13px;
+  }
+  pre{
+    background:var(--code-bg); border:1px solid var(--line); border-radius:10px;
+    padding:14px 16px; overflow:auto; font-size:13px; line-height:1.55;
+  }
+  pre code{background:none; padding:0; font-size:inherit}
+  .box{
+    border:1px solid var(--line); border-left:4px solid var(--accent);
+    background:#fffaf6; border-radius:10px; padding:14px 16px; margin:12px 0;
+  }
+  .box.good{border-left-color:var(--ok); background:#f4fbf5}
+  .box.warn{border-left-color:var(--warn); background:#fffaf0}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  @media (max-width:720px){
+    main{padding:18px 12px 40px}
+    header,section{padding:18px 16px}
+    .grid{grid-template-columns:1fr}
+    table{display:block; overflow-x:auto}
+  }
+  @media print{
+    body{background:#fff; font-size:12px}
+    main{max-width:none; padding:0}
+    header,section{border:0; padding:10px 0; break-inside:avoid}
+    h2{break-after:avoid}
+    pre{white-space:pre-wrap}
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>工作儀錶板 + AI Worker</h1>
+  <p class="sub">專案交接文件 · 給另一個 AI 視窗使用</p>
+  <p class="sub">整理日期：2026-12-22 · 專案版本：v1.7 · 最新 commit：<code>b517c70</code></p>
+  <span class="badge">本文件不含任何密鑰、Token 或個人任務內容</span>
+</header>
+
+<section>
+  <h2>30 秒摘要</h2>
+  <ul>
+    <li><b>專案</b>：個人工作儀錶板（任務／專案／會議／私人行程／文件／工時／報表）＋ Telegram 收集＋ AI 工作區＋本機 AI Worker。</li>
+    <li><b>前端</b>：<code>work-dashboard/</code>，純 HTML／CSS／JavaScript，<b>零依賴、無 build</b>，可用 GitHub Pages 或 <code>file://</code> 開啟。</li>
+    <li><b>後端</b>：Supabase Auth＋Postgres＋Edge Functions；看板資料存在 <code>dashboards.payload</code>。</li>
+    <li><b>已完成</b>：Telegram 按鈕收集、MCP 任務入口、AI 工作區、Supabase Cron 每日 08:00 Telegram 摘要、背景隱藏 Worker、彈窗拖曳誤關修正。</li>
+    <li><b>目前</b>：<code>AIWorker-Todo</code> 每 30 分鐘執行（08:00–22:00）；雲端摘要每天 08:00 發送；本機摘要排程已移除。</li>
+    <li><b>未完成</b>：一般任務批次匯入；Worker 早期錯誤日誌可再加強。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>給接手 AI 的指令</h2>
+  <div class="box">
+    <p>你現在接手「工作儀錶板 + AI Worker」專案。請先閱讀本文件，不要重複已完成的工作。</p>
+    <ul>
+      <li>需要部署、改 SQL 或改 Supabase 設定時，先向使用者確認；不要自行猜測密鑰。</li>
+      <li>不要把 <code>service_role</code>、<code>BOT_TOKEN</code>、<code>DIGEST_CRON_SECRET</code>、MCP token 寫進程式、HTML、Git 或聊天回覆。</li>
+      <li>修改每日摘要格式時，必須同步 <code>ai-worker/digest.mjs</code> 與 <code>work-dashboard/daily-digest/index.ts</code>。</li>
+      <li>不要停用 <code>AIWorker-Todo</code>；它是 AI 任務的執行器。</li>
+      <li>前端保持零依賴、無 build；改動後要測 393px 手機與桌面。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>1. 專案目標</h2>
+  <ul>
+    <li>單人工作管理：任務、專案里程碑、會議行動項、私人行程、文件／連結、工時、日／週／月報表。</li>
+    <li>手機優先（393px），底部導航固定 8 項；深淺色與五種主色。</li>
+    <li>跨裝置共用資料：Supabase Auth 登入、RLS、雲端同步。</li>
+    <li>快速收集：Telegram 訊息→按鈕確認→寫入看板；MCP 讓老闆的 AI 助手建立一般任務。</li>
+    <li>AI 工作區：AI 待辦／處理中／等待確認／完成；由本機 OpenCode Worker 執行。</li>
+    <li>每日 08:00 Telegram 摘要：完全由 Supabase Cron 雲端發送，不依賴本機。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>2. 系統架構與資料流</h2>
+  <table>
+    <thead><tr><th>層</th><th>技術</th><th>位置</th></tr></thead>
+    <tbody>
+      <tr><td>前端</td><td>HTML／CSS／JS，零依賴</td><td><code>work-dashboard/</code></td></tr>
+      <tr><td>登入與資料</td><td>Supabase Auth＋Postgres＋RLS</td><td><code>dashboards</code> 資料表</td></tr>
+      <tr><td>Telegram 收集</td><td>Edge Function <code>telegram-task</code></td><td><code>work-dashboard/telegram-bot/</code></td></tr>
+      <tr><td>MCP 任務入口</td><td>Edge Function <code>mcp-task</code></td><td><code>work-dashboard/mcp-task/</code></td></tr>
+      <tr><td>每日摘要</td><td>Edge Function <code>daily-digest</code>＋Supabase Cron</td><td><code>work-dashboard/daily-digest/</code></td></tr>
+      <tr><td>本機 AI Worker</td><td>Node 20＋OpenCode CLI</td><td><code>ai-worker/</code></td></tr>
+      <tr><td>Windows 排程</td><td>Task Scheduler＋<code>run-hidden.vbs</code></td><td><code>AIWorker-Todo</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3>主要資料流</h3>
+  <pre><code>Telegram
+  → telegram-task Edge Function
+  → telegram_pending（等待按鈕確認）
+  → commit_telegram_pending RPC
+  → dashboards.payload（tasks／events／meetings／aiTasks）
+
+MCP Client（老闆的 AI 助手）
+  → mcp-task create_task
+  → dashboards.payload.tasks（只寫一般任務）
+  → Telegram 通知
+
+瀏覽器
+  ↔ Supabase Auth／PostgREST
+  → dashboards.payload
+
+Supabase Cron（00:00 UTC＝台灣 08:00）
+  → daily-digest Edge Function
+  → 讀取 dashboards.payload
+  → Telegram 發送
+  → 寫入 public.digest_runs（防重複）
+
+AIWorker-Todo（每 30 分鐘）
+  → worker.mjs
+  → 挑一筆 aiTasks.status = todo
+  → OpenCode agent（todo-worker）
+  → workspace/&lt;task-id&gt;/
+  → 更新 aiTasks 為 waiting／done
+</code></pre>
+</section>
+
+<section>
+  <h2>3. 目前狀態（2026-12-22 驗證）</h2>
+  <table>
+    <thead><tr><th>項目</th><th>狀態</th><th>備註</th></tr></thead>
+    <tbody>
+      <tr><td>Git</td><td>main 分支，working tree clean</td><td>最新 commit <code>b517c70</code></td></tr>
+      <tr><td><code>AIWorker-Todo</code></td><td>Ready</td><td>最近一次 2026-12-22 15:51:38，結果 0；下次 16:21:37</td></tr>
+      <tr><td><code>AIWorker-DailyDigest</code></td><td>已移除</td><td>2026-11-02 移除；不要再建立</td></tr>
+      <tr><td>雲端摘要</td><td>正常</td><td>health 200、configured true；2026-12-22 08:00 已發送 618 字</td></tr>
+      <tr><td>每日摘要紀錄</td><td>連續正常</td><td><code>digest_runs</code> 每日一列，2026-12-13 至 2026-12-22 都有紀錄</td></tr>
+      <tr><td>前端</td><td>v1.7</td><td>零依賴、無 build、GitHub Pages 可部署</td></tr>
+      <tr><td>本機摘要程式</td><td>保留但不執行</td><td><code>digest.mjs</code>／<code>install-digest-task.ps1</code> 仍在，排程已刪除</td></tr>
+    </tbody>
+  </table>
+  <div class="box good">
+    <b>目前結論：</b>雲端每日摘要已完全接手；本機只需保留 <code>AIWorker-Todo</code> 執行 AI 任務。
+  </div>
+</section>
+
+<section>
+  <h2>4. 已完成的關鍵決策</h2>
+  <ul>
+    <li><b>前端保持陽春</b>：vanilla HTML／CSS／JS、零依賴、無 build；支援 <code>file://</code> 與 GitHub Pages。</li>
+    <li><b>手機優先</b>：393px 最佳化；底部導航維持 8 項。</li>
+    <li><b>Telegram 一定要按鈕確認</b>：訊息先進 <code>telegram_pending</code>，按下「任務／私人行程／會議／AI 待辦」才寫入。</li>
+    <li><b>AI 任務與一般任務分開</b>：AI 工作區在「任務」頁內，狀態為 <code>AI 待辦／處理中／等待確認／完成</code>；不列入一般任務報表。</li>
+    <li><b>MCP 只建立一般任務</b>：<code>create_task</code> 不寫 AI 工作區；每個 MCP Client 使用自己的 token。</li>
+    <li><b>每日摘要搬到雲端</b>：Supabase Cron <code>0 0 * * *</code>（UTC）＝台灣 08:00；本機摘要先停用、確認後移除。</li>
+    <li><b>Worker 背景執行</b>：用 <code>wscript.exe</code>＋<code>run-hidden.vbs</code>（<code>WScript.Shell.Run(cmd, 0, True)</code>）隱藏 console；Task Scheduler 的 Hidden 勾選只影響 UI，無法隱藏視窗。</li>
+    <li><b>彈窗關閉邏輯</b>：只有 pointerdown 與 pointerup 都在遮罩上才關閉；避免在輸入框選字拖到框外放開時誤關。此修正套用到所有彈窗。</li>
+    <li><b>一般任務沒有批次匯入</b>：目前只能單筆新增，或匯入完整 JSON（會覆蓋全部資料）；AI 工作區的「套用 Agent 更新」只能批次處理 AI 任務。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>5. 對話時間線（決策脈絡）</h2>
+  <table>
+    <thead><tr><th>日期</th><th>事件</th></tr></thead>
+    <tbody>
+      <tr><td>2026-10-28</td><td>決定把每日 08:00 摘要從本機搬到 Supabase Cron；新增 <code>daily-digest</code>、<code>digest_runs</code>、Cron SQL。修正本機 Proxy 問題。把 AI Worker 改成隱藏視窗執行。</td></tr>
+      <tr><td>2026-10-29</td><td>確認雲端摘要成功；停用本機 <code>AIWorker-DailyDigest</code>；在儀表板建立 11/01 移除提醒。</td></tr>
+      <tr><td>2026-11-02</td><td>確認雲端連續正常，移除本機摘要排程；提醒任務標記完成。</td></tr>
+      <tr><td>2026-11-05</td><td>檢查 Worker 執行紀錄：12:21 曾有一次 result 1，12:51 自動恢復；無 ERROR 日誌，研判為早期暫時性失敗。</td></tr>
+      <tr><td>2026-12-21</td><td>確認一般任務沒有批次匯入；目前僅能手動單筆新增或整份 JSON 覆蓋。</td></tr>
+      <tr><td>2026-12-22</td><td>重新驗證雲端摘要與 Worker 狀態；產出本交接文件。</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>6. 重要檔案與位置</h2>
+  <div class="grid">
+    <div>
+      <h3>work-dashboard（Git repo）</h3>
+      <pre><code>work-dashboard/
+├─ index.html
+├─ auth.js
+├─ styles.css
+├─ app.js
+├─ auth-setup.sql
+├─ telegram-bot/
+│  ├─ index.ts
+│  ├─ setup.sql
+│  └─ README.md
+├─ mcp-task/
+│  ├─ index.ts
+│  ├─ setup.sql
+│  ├─ token-registry.sql
+│  ├─ hermes.example.yaml
+│  └─ README.md
+├─ daily-digest/
+│  ├─ index.ts
+│  ├─ setup.sql
+│  ├─ cron.sql
+│  └─ README.md
+└─ README.md</code></pre>
+      <p class="small muted">GitHub：<code>mickyhsieh/work-dashboard</code>（main）</p>
+    </div>
+    <div>
+      <h3>ai-worker（非 Git repo）</h3>
+      <pre><code>ai-worker/
+├─ worker.mjs
+├─ digest.mjs
+├─ net.mjs
+├─ run-hidden.vbs
+├─ ai-task.cmd
+├─ install-task.ps1
+├─ install-digest-task.ps1
+├─ uninstall-task.ps1
+├─ agents/
+│  └─ todo-worker.md
+├─ .env（密鑰，已 ignore）
+├─ workspace/&lt;task-id&gt;/
+│  ├─ TASK.md
+│  ├─ RESULT.md
+│  ├─ output/
+│  ├─ logs/
+│  └─ meta.json
+└─ logs/worker-YYYY-MM-DD.log</code></pre>
+    </div>
+  </div>
+  <p class="small muted">實際路徑：<code>C:\Users\m9552\work-dashboard</code>、<code>C:\Users\m9552\ai-worker</code>。</p>
+</section>
+
+<section>
+  <h2>7. 常用操作與檢查指令</h2>
+
+  <h3>Worker 狀態</h3>
+  <pre><code># 排程狀態
+Get-ScheduledTask -TaskName AIWorker-Todo | Select TaskName,State
+Get-ScheduledTaskInfo -TaskName AIWorker-Todo
+
+# 今日日誌（PowerShell 先設 UTF-8 避免亂碼）
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+Get-Content "C:\Users\m9552\ai-worker\logs\worker-$(Get-Date -Format yyyy-MM-dd).log" -Encoding UTF8 -Tail 30
+
+# 雲端連線與 AI 任務清單
+cd C:\Users\m9552\ai-worker
+node worker.mjs check
+node worker.mjs list
+
+# 手動觸發一次（任務執行中不要重複觸發）
+Start-ScheduledTask -TaskName AIWorker-Todo</code></pre>
+
+  <h3>雲端摘要</h3>
+  <pre><code>-- Supabase SQL Editor
+select digest_date, sent_at, chars
+from public.digest_runs
+order by digest_date desc
+limit 7;
+
+select jobid, jobname, schedule, active
+from cron.job
+where jobname = 'daily-telegram-digest';</code></pre>
+
+  <h3>Edge Function 健康檢查</h3>
+  <pre><code>GET https://&lt;PROJECT_REF&gt;.supabase.co/functions/v1/daily-digest
+
+# 預期：
+# { "ok": true, "service": "daily-digest", "timezone": "Asia/Taipei", "configured": true }</code></pre>
+  <p class="small muted">部署與測試細節：<code>work-dashboard/daily-digest/README.md</code>、<code>telegram-bot/README.md</code>、<code>mcp-task/README.md</code>。</p>
+</section>
+
+<section>
+  <h2>8. 待辦與已知限制</h2>
+  <ul>
+    <li><b>一般任務批次匯入（未實作）</b>：需求是任務頁可貼上多行或上傳 CSV／JSON，追加而不覆蓋，可指定專案，匯入前預覽筆數。目前完整 JSON 匯入會覆蓋所有資料，不適合只補幾筆。</li>
+    <li><b>Worker 早期錯誤日誌</b>：<code>main().catch</code> 只印 stderr，隱藏視窗下看不到；建議將頂層錯誤寫入 <code>logs/worker-YYYY-MM-DD.log</code>，每輪開始記 <code>run start</code>。2026-11-05 曾有一次 result 1，下一輪自動恢復。</li>
+    <li><b>摘要格式重複</b>：<code>ai-worker/digest.mjs</code> 與 <code>work-dashboard/daily-digest/index.ts</code> 是兩份獨立程式；改一邊必須同步另一邊。</li>
+    <li><b>Supabase 免費方案</b>：長期閒置可能暫停；Cron 有活動通常可避免，但不要完全依賴。</li>
+    <li><b>MCP 沒有批次建立</b>：只有 <code>create_task</code>、<code>list_projects</code>、<code>list_assigned_tasks</code>，一次一筆。</li>
+    <li><b>本機 Worker 限制</b>：需要電腦開機與使用者登入；休眠不執行；一次最多處理 1 筆，避免同時堆太多等待驗收。</li>
+    <li><b>Boss Hermes</b>：使用獨立 MCP token；不要與 OpenCode 或 dashboard 的 service_role 共用。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>9. 安全規則（必讀）</h2>
+  <div class="box warn">
+    <p><b>絕對不要外洩或寫入 Git：</b></p>
+    <ul>
+      <li><code>SUPABASE_SERVICE_ROLE_KEY</code>／<code>DASH_KEY</code></li>
+      <li><code>BOT_TOKEN</code>／<code>WEBHOOK_SECRET</code></li>
+      <li><code>DIGEST_CRON_SECRET</code>／Vault 的 <code>digest_cron_secret</code></li>
+      <li>任何 MCP Client token</li>
+      <li><code>ai-worker/.env</code> 的完整內容</li>
+    </ul>
+  </div>
+  <ul>
+    <li>瀏覽器只使用 anon key＋登入 JWT；<code>service_role</code> 只存在於 Edge Functions 與本機 Worker 的 <code>.env</code>。</li>
+    <li><code>daily-digest</code> 的 Verify JWT 關閉，但所有 POST 必須帶正確的 <code>x-digest-secret</code>。</li>
+    <li><code>digest_runs</code> 開啟 RLS，撤銷 anon／authenticated，只允許 service_role。</li>
+    <li>若密鑰外洩，請立刻到 Supabase／Telegram／MCP 重新產生並更新。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>10. 交接檢查清單</h2>
+  <ul>
+    <li>☐ <code>node worker.mjs check</code> 成功，Proxy 與 Supabase 可連線。</li>
+    <li>☐ <code>AIWorker-Todo</code> 狀態為 Ready，最近結果為 0。</li>
+    <li>☐ 確認 <code>AIWorker-DailyDigest</code> 不存在（不要重新建立）。</li>
+    <li>☐ <code>daily-digest</code> health 200，<code>digest_runs</code> 今天有紀錄。</li>
+    <li>☐ 前端改動後測試 393px 與桌面，底部導航維持 8 項。</li>
+    <li>☐ 改摘要格式時同步 <code>digest.mjs</code> 與 <code>daily-digest/index.ts</code>。</li>
+    <li>☐ 任何新功能都不把密鑰寫進前端或 Git。</li>
+  </ul>
+</section>
+
+<footer class="small muted" style="text-align:center; margin-top:22px">
+  由 OpenCode 於 2026-12-22 整理 · 內容已排除密鑰與個人任務細節 · 可直接上傳到另一個 AI 視窗，或瀏覽器開啟後全選複製
+</footer>
+
+</main>
+</body>
+</html>
