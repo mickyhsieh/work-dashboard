@@ -291,10 +291,10 @@ function loadApp(){
   if(appLoaded || appLoading) return;
   appLoading = true;
   var queue = [
-    'vault-data.js?v=1.8',
-    'vault-standalone.js?v=1.8',
-    'vault.js?v=1.8',
-    'app.js?v=1.8'
+    'vault-data.js?v=1.8.1',
+    'vault-standalone.js?v=1.8.1',
+    'vault.js?v=1.8.1',
+    'app.js?v=1.8.1'
   ];
   function failed(){
     appLoading = false;

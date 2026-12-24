@@ -540,6 +540,8 @@ textarea{resize:vertical;line-height:1.5}
     flex:1;flex-direction:column;justify-content:center;align-items:center;
     gap:3px;padding:5px 2px;font-size:10.5px;border-radius:10px;white-space:nowrap;
   }
+  /* 手機底部維持 8 項；專業工具箱由「文件」頁上方切換進入 */
+  .nav a.nav-toolbox{display:none}
   .nav svg{width:19px;height:19px;flex:0 0 19px}
 
   /* 頂列：單行緊湊（標題＋搜尋圖示＋新增任務） */

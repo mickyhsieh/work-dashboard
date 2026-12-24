@@ -302,13 +302,33 @@ function pillST(s){
 
 /* ================= 導覽 ================= */
 var currentView = 'overview';
+function updateNavActive(){
+  var active = (currentView === 'docs' && docArea === 'vault') ? 'vault' : currentView;
+  $$('.nav a').forEach(function(a){ a.classList.toggle('active', a.dataset.view === active); });
+}
 function go(view){
+  var docTarget = view === 'vault' ? 'vault' : (view === 'docs' ? 'docs' : null);
+  if(docTarget){
+    var areaChanged = docArea !== docTarget;
+    if(areaChanged){
+      if(window.WDVault && window.WDVault.flush) window.WDVault.flush();
+      docArea = docTarget;
+      try{ localStorage.setItem(DOC_AREA_KEY, docArea); }catch(e){}
+    }
+    currentView = 'docs';
+    $('#page-title').textContent = docArea === 'vault' ? '專業工具箱' : '文件';
+    $$('.view').forEach(function(v){ v.classList.toggle('on', v.id === 'view-docs'); });
+    if(areaChanged || !$('#view-docs').firstElementChild) renderDocs();
+    updateNavActive();
+    updateTopbarAdd();
+    window.scrollTo(0, 0);
+    return;
+  }
   currentView = view;
   $('#page-title').textContent = (view === 'tasks' && taskArea === 'ai') ? 'AI 工作區'
-    : (view === 'docs' && docArea === 'vault') ? '程式碼工作箱'
     : (TITLES[view] || '總覽');
   $$('.view').forEach(function(v){ v.classList.toggle('on', v.id === 'view-' + view); });
-  $$('.nav a').forEach(function(a){ a.classList.toggle('active', a.dataset.view === view); });
+  updateNavActive();
   updateTopbarAdd();
   window.scrollTo(0, 0);
   if(view === 'settings') refreshCloudTime();
@@ -1001,17 +1021,22 @@ var docArea = 'docs';
 try{ docArea = localStorage.getItem(DOC_AREA_KEY) === 'vault' ? 'vault' : 'docs'; }catch(e){}
 function docAreaSeg(){
   return '<div class="doc-area-switch">' +
-    segHTML('docarea', docArea, [['docs','文件'],['vault','程式碼工作箱']], 240) +
+    segHTML('docarea', docArea, [['docs','文件'],['vault','專業工具箱']], 240) +
   '</div>';
 }
 function setDocArea(val){
   var next = val === 'vault' ? 'vault' : 'docs';
-  if(next === docArea){ renderDocs(); return; }
+  if(next === docArea){
+    if(currentView === 'docs') renderDocs();
+    updateNavActive();
+    return;
+  }
   if(window.WDVault && window.WDVault.flush) window.WDVault.flush();
   docArea = next;
   try{ localStorage.setItem(DOC_AREA_KEY, docArea); }catch(e){}
+  updateNavActive();
   if(currentView === 'docs'){
-    $('#page-title').textContent = docArea === 'vault' ? '程式碼工作箱' : '文件';
+    $('#page-title').textContent = docArea === 'vault' ? '專業工具箱' : '文件';
     updateTopbarAdd();
     renderDocs();
   }
@@ -1699,7 +1724,7 @@ function renderSettings(){
   h += '<div class="prow">Outlook / 信件 <span class="dim">摘要與待辦萃取</span><span class="pill p-low push">v2</span></div>';
   h += '</div>';
   h += '<div class="card"><div class="card-h">關於</div><div class="card-b">';
-  h += '<p class="kbd-note" style="margin:0 0 8px">工作儀錶板 v1.8・純前端、無依賴・支援登入權限、AI 工作區、多日私人行程、Supabase 雲端同步、Telegram 按鈕收集與程式碼工作箱</p>';
+  h += '<p class="kbd-note" style="margin:0 0 8px">工作儀錶板 v1.8・純前端、無依賴・支援登入權限、AI 工作區、多日私人行程、Supabase 雲端同步、Telegram 按鈕收集與專業工具箱</p>';
   h += '<p class="kbd-note" style="margin:0">部署：將此資料夾上傳到 GitHub repo，開啟 Pages（main / root）即可上線，詳見 README.md。</p>';
   h += '</div></div>';
   h += '</div></div>';
