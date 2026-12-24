@@ -1,5 +1,5 @@
 /* ============================================================
-   工作儀錶板 v1.7 — 核心邏輯
+   工作儀錶板 v1.8 — 核心邏輯
    純前端、無依賴；資料存於 localStorage
    ============================================================ */
 (function(){
@@ -88,7 +88,8 @@ function normalize(obj){
     docs: obj.docs || [],
     hours: obj.hours || [],
     links: obj.links || [],
-    aiTasks: Array.isArray(obj.aiTasks) ? obj.aiTasks : []
+    aiTasks: Array.isArray(obj.aiTasks) ? obj.aiTasks : [],
+    vaults: Array.isArray(obj.vaults) ? obj.vaults : undefined
   };
   o.tasks.forEach(function(t){
     if(!t.status) t.status = 'todo';
@@ -303,7 +304,9 @@ function pillST(s){
 var currentView = 'overview';
 function go(view){
   currentView = view;
-  $('#page-title').textContent = (view === 'tasks' && taskArea === 'ai') ? 'AI 工作區' : (TITLES[view] || '總覽');
+  $('#page-title').textContent = (view === 'tasks' && taskArea === 'ai') ? 'AI 工作區'
+    : (view === 'docs' && docArea === 'vault') ? '程式碼工作箱'
+    : (TITLES[view] || '總覽');
   $$('.view').forEach(function(v){ v.classList.toggle('on', v.id === 'view-' + view); });
   $$('.nav a').forEach(function(a){ a.classList.toggle('active', a.dataset.view === view); });
   updateTopbarAdd();
@@ -314,8 +317,9 @@ function updateTopbarAdd(){
   var btn = $('.topbar .btn-primary');
   if(!btn) return;
   var ai = currentView === 'tasks' && taskArea === 'ai';
-  btn.dataset.action = ai ? 'open-ai-task' : 'open-task';
-  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>' + (ai ? '新增 AI 任務' : '新增任務');
+  var vault = currentView === 'docs' && docArea === 'vault';
+  btn.dataset.action = vault ? 'vault-paste' : (ai ? 'open-ai-task' : 'open-task');
+  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>' + (vault ? '貼上新增' : (ai ? '新增 AI 任務' : '新增任務'));
 }
 
 /* ================= 渲染：總覽 ================= */
@@ -992,13 +996,58 @@ function renderMeetings(){
 /* ================= 渲染：文件 ================= */
 var docSearch = '';
 var docTag = '';
+var DOC_AREA_KEY = 'wd-doc-area';
+var docArea = 'docs';
+try{ docArea = localStorage.getItem(DOC_AREA_KEY) === 'vault' ? 'vault' : 'docs'; }catch(e){}
+function docAreaSeg(){
+  return '<div class="doc-area-switch">' +
+    segHTML('docarea', docArea, [['docs','文件'],['vault','程式碼工作箱']], 240) +
+  '</div>';
+}
+function setDocArea(val){
+  var next = val === 'vault' ? 'vault' : 'docs';
+  if(next === docArea){ renderDocs(); return; }
+  if(window.WDVault && window.WDVault.flush) window.WDVault.flush();
+  docArea = next;
+  try{ localStorage.setItem(DOC_AREA_KEY, docArea); }catch(e){}
+  if(currentView === 'docs'){
+    $('#page-title').textContent = docArea === 'vault' ? '程式碼工作箱' : '文件';
+    updateTopbarAdd();
+    renderDocs();
+  }
+}
+function refreshVaultUI(){
+  if(window.WDVault && window.WDVault.refreshFromState) window.WDVault.refreshFromState();
+}
+function openVaultPaste(){
+  if(!window.WDVault || !window.WDVault.openPaste){ toast('工作箱模組尚未載入'); return; }
+  if(!$('#vault-root')) renderDocs();
+  window.WDVault.openPaste();
+}
 function renderDocs(){
   var el = $('#view-docs');
+  if(docArea === 'vault'){
+    var host = el.querySelector('#vault-root');
+    if(host && host.dataset.mounted === '1'){
+      /* 工作箱已掛載：不要重建 DOM，避免中斷編輯 */
+      return;
+    }
+    el.innerHTML = docAreaSeg() + '<div id="vault-root" class="vault-host" data-mounted="1"></div>';
+    var vroot = $('#vault-root');
+    if(window.WDVault && window.WDVault.mount){
+      try{ window.WDVault.mount(vroot); }catch(err){
+        vroot.innerHTML = '<div class="card"><div class="empty">工作箱載入失敗：' + esc((err && err.message) || err) + '</div></div>';
+      }
+    } else {
+      vroot.innerHTML = '<div class="card"><div class="empty">工作箱模組尚未載入，請重新整理頁面</div></div>';
+    }
+    return;
+  }
   var tags = {};
   state.docs.forEach(function(d){ (d.tags || []).forEach(function(tg){ tags[tg] = 1; }); });
   var tagList = Object.keys(tags);
 
-  var h = '<div class="toolbar">' +
+  var h = docAreaSeg() + '<div class="toolbar">' +
     '<input id="doc-search" placeholder="搜尋文件標題、備註、標籤…" value="' + esc(docSearch) + '" style="max-width:260px">' +
     tagList.map(function(tg){
       return '<button class="chip' + (docTag === tg ? ' on' : '') + '" data-action="doc-tag" data-tag="' + esc(tg) + '">#' + esc(tg) + '</button>';
@@ -1560,6 +1609,30 @@ function downloadText(filename, text, mime){
   a.remove();
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
 }
+function copyText(text, msg){
+  text = String(text == null ? '' : text);
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    try{
+      navigator.clipboard.writeText(text).then(function(){ toast(msg || '已複製'); }, function(){ fallbackCopy(text, msg, '手動複製'); });
+      return;
+    }catch(e){}
+  }
+  fallbackCopy(text, msg, '手動複製');
+}
+/* 程式碼工作箱（vault.js）透過這個橋接呼叫儀錶板功能 */
+window.WDVaultBridge = {
+  getVaults: function(){ return state.vaults; },
+  setVaults: function(vs){ state.vaults = vs; saveState(); },
+  seedVaults: function(vs){ state.vaults = vs; saveState(); },
+  save: saveState,
+  toast: toast,
+  confirmBox: confirmBox,
+  openModal: openModal,
+  closeModal: closeModal,
+  copyText: copyText,
+  esc: esc,
+  downloadText: downloadText
+};
 function exportReportCSV(){
   var R = buildReport();
   var rows = [['類型','專案','名稱','狀態','日期','到期日','完成日','備註']];
@@ -1626,7 +1699,7 @@ function renderSettings(){
   h += '<div class="prow">Outlook / 信件 <span class="dim">摘要與待辦萃取</span><span class="pill p-low push">v2</span></div>';
   h += '</div>';
   h += '<div class="card"><div class="card-h">關於</div><div class="card-b">';
-  h += '<p class="kbd-note" style="margin:0 0 8px">工作儀錶板 v1.7・純前端、無依賴・支援登入權限、AI 工作區、多日私人行程、Supabase 雲端同步與 Telegram 按鈕收集</p>';
+  h += '<p class="kbd-note" style="margin:0 0 8px">工作儀錶板 v1.8・純前端、無依賴・支援登入權限、AI 工作區、多日私人行程、Supabase 雲端同步、Telegram 按鈕收集與程式碼工作箱</p>';
   h += '<p class="kbd-note" style="margin:0">部署：將此資料夾上傳到 GitHub repo，開啟 Pages（main / root）即可上線，詳見 README.md。</p>';
   h += '</div></div>';
   h += '</div></div>';
@@ -2225,7 +2298,7 @@ function importFile(file){
     }
     confirmBox('匯入會覆蓋目前所有資料，確定嗎？', function(){
       state = normalize(obj);
-      saveState(); render(); toast('已匯入資料');
+      saveState(); render(); refreshVaultUI(); toast('已匯入資料');
     });
   };
   r.readAsText(file);
@@ -2339,7 +2412,7 @@ function pushToCloud(silent){
 function applyCloudPayload(remote, silent){
   applyingCloud = true;
   state = normalize(remote.payload);
-  saveState(); render();
+  saveState(); render(); refreshVaultUI();
   applyingCloud = false;
   syncCfg.lastSyncAt = new Date().toISOString();
   syncCfg.cloudUpdatedAt = remote.updated_at || null;
@@ -2448,6 +2521,8 @@ function startAutoPull(){
 function autoPullTick(){
   if(!sbReady() || !syncCfg.autoPull || autoPullBusy) return;
   if(modalRoot.innerHTML) return; // 正在編輯，先不打斷
+  if(currentView === 'docs' && docArea === 'vault') return; // 工作箱編輯中，先不打斷
+  if(window.WDVault && window.WDVault.isEditing && window.WDVault.isEditing()) return;
   var ae = document.activeElement;
   if(ae && ae.closest && ae.closest('#view-settings') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
   autoPullBusy = true;
@@ -2621,9 +2696,11 @@ document.addEventListener('click', function(e){
         if(hid) hid.value = el.dataset.val;
         if(box.dataset.seg === 'tasksview'){ taskViewMode = el.dataset.val; renderTasks(); }
         else if(box.dataset.seg === 'taskarea'){ setTaskArea(el.dataset.val); }
+        else if(box.dataset.seg === 'docarea'){ setDocArea(el.dataset.val); }
       }
       break;
     }
+    case 'vault-paste': openVaultPaste(); break;
     case 'open-ai': openAIWorkspace(); break;
     case 'open-ai-task': openAITaskModal(el.dataset.id || null); break;
     case 'del-ai-task': delAITask(el.dataset.id); break;
@@ -2695,13 +2772,13 @@ document.addEventListener('click', function(e){
     case 'sync-pull': pullFromCloud(true); break;
     case 'seed-demo':
       confirmBox('載入示範資料會覆蓋目前的資料，確定嗎？', function(){
-        state = seed(); saveState(); render(); toast('已載入示範資料');
+        state = seed(); saveState(); render(); refreshVaultUI(); toast('已載入示範資料');
       });
       break;
     case 'clear-all':
       confirmBox('確定清除所有資料？此動作無法復原，建議先匯出備份。', function(){
-        state = { version: 1, tasks: [], projects: [], meetings: [], events: [], docs: [], hours: [], links: [], aiTasks: [] };
-        saveState(); render(); toast('已清除所有資料');
+        state = { version: 1, tasks: [], projects: [], meetings: [], events: [], docs: [], hours: [], links: [], aiTasks: [], vaults: [] };
+        saveState(); render(); refreshVaultUI(); toast('已清除所有資料');
       });
       break;
   }

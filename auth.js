@@ -290,22 +290,34 @@ function showGate(message){
 function loadApp(){
   if(appLoaded || appLoading) return;
   appLoading = true;
-  var script = document.createElement('script');
-  script.src = 'app.js?v=1.7';
-  script.async = false;
-  script.onload = function(){
-    appLoading = false;
-    appLoaded = true;
-    document.body.classList.remove('auth-locked');
-    if(gate) gate.hidden = true;
-    setBusy(false, '登入');
-    fillUser(loadSession());
-  };
-  script.onerror = function(){
+  var queue = [
+    'vault-data.js?v=1.8',
+    'vault-standalone.js?v=1.8',
+    'vault.js?v=1.8',
+    'app.js?v=1.8'
+  ];
+  function failed(){
     appLoading = false;
     showGate('載入儀錶板失敗，請重新整理頁面');
-  };
-  document.body.appendChild(script);
+  }
+  function next(i){
+    if(i >= queue.length){
+      appLoading = false;
+      appLoaded = true;
+      document.body.classList.remove('auth-locked');
+      if(gate) gate.hidden = true;
+      setBusy(false, '登入');
+      fillUser(loadSession());
+      return;
+    }
+    var script = document.createElement('script');
+    script.src = queue[i];
+    script.async = false;
+    script.onload = function(){ next(i + 1); };
+    script.onerror = failed;
+    document.body.appendChild(script);
+  }
+  next(0);
 }
 
 function handleLogin(e){

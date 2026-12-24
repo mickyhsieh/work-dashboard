@@ -12,7 +12,7 @@
 | AI 工作區 | 位於任務頁子頁：AI 待辦、處理進度、等待確認、完成四區；任務指示、進度、結果、更新紀錄；複製 JSON／Agent 指令、套用 Agent 更新 |
 | 專案 | 進度自動計算、里程碑點擊切換、未完成任務數 |
 | 會議 | 月曆（翻頁，會議／私人行程雙色圓點）、點日期查看當天行程、新增私人行程（支援多日行程）、即將到來與歷史紀錄、行動項追蹤、**一鍵轉任務** |
-| 文件 | 知識庫卡片、搜尋、標籤篩選、外部連結 |
+| 文件 | 知識庫卡片、搜尋、標籤篩選、外部連結；子區「程式碼工作箱」：多工作箱檔案樹、程式碼編輯器、貼上新增、修改區、新舊比對、架構流程、打包成獨立 HTML（隨儀錶板資料同步） |
 | 統計 | **工時統計**：工時記錄、本週工時圖、近四週完成率；**工作報表**：日／週／月切換、完成／到期未完成清單、會議行動項、里程碑、依專案工時、複製摘要、CSV 匯出 |
 | 摸魚區 | 常用網站收藏：卡片式、favicon、點擊開新分頁、新增/編輯/刪除 |
 | 設定 | JSON 匯出／匯入（也可直接把 .json 拖進頁面）、**Supabase 雲端同步**、示範資料、清除資料 |
@@ -29,6 +29,10 @@ auth.js       Supabase Auth 登入、session refresh、登出與載入 app.js
 auth-setup.sql 登入白名單、dashboards RLS 與 RPC 權限
 styles.css    樣式
 app.js        核心邏輯（資料、儲存、互動）
+vault.css     程式碼工作箱樣式
+vault.js      程式碼工作箱模組（掛載於文件頁子區，透過 WDVBridge 與 app.js 溝通）
+vault-data.js 程式碼工作箱內建資料與架構文件（window.WDVaultSeed／WDVaultDocs）
+vault-standalone.js 工作箱「打包 HTML」的獨立檔模板
 telegram-bot/ Telegram → 任務／私人行程／會議（Supabase Edge Function，選用）
 daily-digest/ Supabase Cron → Telegram 每日摘要（Supabase Edge Function，選用）
 mcp-task/     Remote MCP → MCP 交辦的一般任務（Supabase Edge Function，選用）
@@ -162,7 +166,7 @@ AI 工作區下方也提供「複製 AI 待辦 JSON」、「複製 Agent 指令�
 ```powershell
 cd C:\Users\m9552\work-dashboard
 git init
-git add index.html auth.js auth-setup.sql styles.css app.js README.md
+git add index.html auth.js auth-setup.sql styles.css app.js vault.css vault.js vault-data.js vault-standalone.js README.md
 git commit -m "工作儀錶板 v1"
 git branch -M main
 git remote add origin https://github.com/<你的帳號>/work-dashboard.git
@@ -193,7 +197,8 @@ https://<你的帳號>.github.io/work-dashboard/
 
 - **v1.6**：AI 工作區（AI 待辦、進度、等待確認、完成、Agent API）✅
 - **v1.7**：Supabase Auth 登入、dashboard_members 白名單、RLS 收緊與 service_role 伺服器存取 ✅
-- **v1.8**：GitHub 專案面板（顯示 issue、PR 狀態）
+- **v1.8**：程式碼工作箱（文件頁子區；檔案／修改區／新舊比對／架構流程／打包 HTML，支援 393px 手機與桌面）✅
+- **v1.8+（規劃）**：GitHub 專案面板（顯示 issue、PR 狀態）
 - **v2**：Google Calendar／Outlook 日曆整合（OAuth）、信件待辦萃取
 - 雲端同步：✅ 已完成（Supabase；可自訂 API 替換）
 - Telegram 收集：✅ 任務／私人行程／會議（按鈕確認；Edge Function）
