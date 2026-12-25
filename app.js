@@ -302,6 +302,7 @@ function pillST(s){
 /* ================= 導覽 ================= */
 var currentView = 'overview';
 var LS_TOOLBOX = 'wd-toolbox-url';
+var DEFAULT_TOOLBOX_URL = 'toolbox-app.html';
 function getToolboxUrl(){
   try{ return (localStorage.getItem(LS_TOOLBOX) || '').trim(); }catch(e){ return ''; }
 }
@@ -309,13 +310,7 @@ function isSafeToolboxUrl(u){
   return !!u && !/^\s*(javascript|vbscript|data):/i.test(u);
 }
 function openToolbox(){
-  var u = getToolboxUrl();
-  if(!u){
-    go('settings');
-    toast('請先在設定頁填入專業工具箱網址');
-    setTimeout(function(){ var el = $('#toolbox-url'); if(el) el.focus(); }, 40);
-    return;
-  }
+  var u = getToolboxUrl() || DEFAULT_TOOLBOX_URL;
   if(!isSafeToolboxUrl(u)){ toast('不支援的網址格式'); return; }
   var w = window.open(u, '_blank');
   if(w) w.opener = null;
@@ -1654,8 +1649,8 @@ function renderSettings(){
   h += '</div></div>';
   h += '<div class="stack">';
   h += '<div class="card"><div class="card-h">專業工具箱（獨立開啟）</div><div class="card-b">';
-  h += '<p class="kbd-note" style="margin-top:0">工具箱改由獨立頁面開啟，不佔用儀錶板儲存空間與雲端同步流量。可填公司內網網址或本機工具頁路徑。</p>';
-  h += '<div class="field" style="margin-bottom:10px"><label for="toolbox-url">工具箱網址</label><input id="toolbox-url" type="text" value="' + esc(getToolboxUrl()) + '" placeholder="https://... 或 toolbox/vault-airun-mac.html" autocomplete="off" spellcheck="false"></div>';
+  h += '<p class="kbd-note" style="margin-top:0">工具箱改由獨立頁面開啟，不佔用儀錶板儲存空間與雲端同步流量。留空時預設開啟內建空白工具箱（可從 Private GitHub 載入資料）。</p>';
+  h += '<div class="field" style="margin-bottom:10px"><label for="toolbox-url">工具箱網址（選填，留空預設 toolbox-app.html）</label><input id="toolbox-url" type="text" value="' + esc(getToolboxUrl()) + '" placeholder="留空即開啟內建空白工具箱 toolbox-app.html" autocomplete="off" spellcheck="false"></div>';
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap">';
   h += '<button type="button" class="btn btn-primary" data-action="save-toolbox-url">儲存網址</button>';
   h += '<button type="button" class="btn btn-ghost" data-action="open-toolbox">新分頁開啟</button>';
