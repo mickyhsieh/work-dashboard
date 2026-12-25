@@ -2,6 +2,21 @@
 
 個人工作儀錶板：任務、專案、會議與私人行程、文件、工時統計與工作報表，外加 AI 工作區與收納常用網站的摸魚區；單一頁面、純前端、無依賴。雲端版使用 Supabase Auth 登入，登入後才載入儀錶板。
 
+## AI 快速查閱（給 AI／Agent 先讀這節）
+
+- **目前版本**：v1.8（見下方「更新紀錄」）。技術：純前端、無建置、無依賴（原生 JS/CSS）；後端為 Supabase（Auth、Postgres、Edge Functions）。
+- **資料模型**：單一 JSON `state`，欄位 `version, tasks, projects, meetings, events, docs, hours, links, aiTasks, vaults`。本機存 localStorage `wd-v1-state`；雲端存 `dashboards.payload`（同一個結構，以 `dashboards.id` 區分）。其他本機 key：`wd-sync`（同步設定）、`wd-theme`、`wd-accent`、`wd-stats-tab`。
+- **誰寫同一筆雲端資料**：瀏覽器（anon key，受 RLS 與 `dashboard_members` 白名單限制）、`telegram-bot`、`mcp-task`（兩者 `service_role`）；`daily-digest` 只讀取並發 Telegram 摘要。寫入前務必先取最新 payload 再合併，避免覆蓋他處變更。
+- **程式進入點**：`index.html` → `auth.js`（登入後才載入 `app.js`）→ `app.js`（核心，約 3000 行單一 IIFE，含 `window.wdAI`）；`vault.js` 經 `WDVBridge` 與 `app.js` 溝通，資料放 `state.vaults`；`vault-data.js` 為內建種子資料、`vault-standalone.js` 為「打包 HTML」模板。
+- **維護注意**：`app.js` 佔約 43% 程式碼、主函式複雜度極高（archify 分析），改動請先搜尋相關區塊並小範圍修改；`telegram-bot/index.ts` 的 `handleMessage` 也偏複雜。`prototype.html` 為舊原型，可刪除。
+- **架構圖**：重新產生可用 archify（輸出於 `.archify/`，已被分析使用，非應用程式的一部分）。
+
+```
+瀏覽器 SPA ──(anon key + RLS)──▶ Supabase Postgres ◀──(service_role)── telegram-bot / mcp-task
+     │                                    ▲
+ localStorage                       daily-digest（Cron 08:00，讀取後發 Telegram）
+```
+
 ## 功能
 
 | 頁面 | 功能 |
@@ -193,6 +208,24 @@ https://<你的帳號>.github.io/work-dashboard/
 - 設定頁「匯出 JSON」一鍵下載全部資料
 - 換電腦或瀏覽器時：開啟網站 → 設定 → 匯入 JSON
 - 網頁版與本機版共用同一套格式，可互相匯入
+
+## 更新紀錄
+
+依 git 歷史整理（新到舊）；版本號對應路線圖。
+
+| 日期 | 版本 | 內容 |
+|---|---|---|
+| 2026-12-24 | v1.8 | 專業工具箱獨立側邊選項（文件頁保留切換入口）；程式碼工作箱（修改區、新舊比對、架構流程、獨立 HTML 匯出） |
+| 2026-12-22 | — | 專案交接摘要 `docs/handoff-2026-12-22.html` |
+| 2026-10-28 | — | Supabase Cron 每日 Telegram 摘要、摘要記錄與設定健康檢查；修正拖曳選取時 modal 誤關閉 |
+| 2026-10-27 | — | Hermes Agent MCP 設定範例 |
+| 2026-10-23 | v1.7 | Supabase Auth 登入、`service_role` 伺服器存取；Remote MCP 任務入口、MCP client token 與交辦人、MCP 徽章與篩選；雲端 AI 待辦補回診斷 |
+| 2026-10-22 | v1.6 | AI 工作區（進度、`wdAI` API）、Telegram AI 待辦按鈕；Telegram 按鈕流程（任務／行程／會議）、私人行程、多日行程與天數快捷；「會議」分頁更名「行事曆」 |
+| 2026-10-21 | — | 工作報表（日／週／月、CSV、摘要） |
+| 2026-10-20 | — | Telegram 收任務與 30 秒雲端自動接收；同步時間顯示；新任務預設到期日為今天；摸魚區 |
+| 2026-10-19 | v1.1 | 初版：任務／專案／會議／文件／統計＋Supabase 同步；iPhone RWD（底部分頁列） |
+
+> 之後每次功能變更，請在此表新增一列（日期、版本、內容），並同步更新上方「AI 快速查閱」與「功能」。
 
 ## 路線圖
 
