@@ -5,9 +5,9 @@
 ## AI 快速查閱（給 AI／Agent 先讀這節）
 
 - **目前版本**：v1.8（見下方「更新紀錄」）。技術：純前端、無建置、無依賴（原生 JS/CSS）；後端為 Supabase（Auth、Postgres、Edge Functions）。
-- **資料模型**：單一 JSON `state`，欄位 `version, tasks, projects, meetings, events, docs, hours, links, aiTasks, vaults`。本機存 localStorage `wd-v1-state`；雲端存 `dashboards.payload`（同一個結構，以 `dashboards.id` 區分）。其他本機 key：`wd-sync`（同步設定）、`wd-theme`、`wd-accent`、`wd-stats-tab`。
+- **資料模型**：單一 JSON `state`，欄位 `version, tasks, projects, meetings, events, docs, hours, links, aiTasks`。本機存 localStorage `wd-v1-state`；雲端存 `dashboards.payload`（同一個結構，以 `dashboards.id` 區分）。其他本機 key：`wd-sync`（同步設定）、`wd-toolbox-url`（獨立專業工具箱網址）、`wd-theme`、`wd-accent`、`wd-stats-tab`。
 - **誰寫同一筆雲端資料**：瀏覽器（anon key，受 RLS 與 `dashboard_members` 白名單限制）、`telegram-bot`、`mcp-task`（兩者 `service_role`）；`daily-digest` 只讀取並發 Telegram 摘要。寫入前務必先取最新 payload 再合併，避免覆蓋他處變更。
-- **程式進入點**：`index.html` → `auth.js`（登入後才載入 `app.js`）→ `app.js`（核心，約 3000 行單一 IIFE，含 `window.wdAI`）；`vault.js` 經 `WDVBridge` 與 `app.js` 溝通，資料放 `state.vaults`；`vault-data.js` 為內建種子資料、`vault-standalone.js` 為「打包 HTML」模板。
+- **程式進入點**：`index.html` → `auth.js`（登入後才載入 `app.js`）→ `app.js`（核心，約 3000 行單一 IIFE，含 `window.wdAI`）；專業工具箱改為獨立頁面，由側邊欄或設定頁開新分頁連出，不佔用 `state` 與雲端流量。
 - **維護注意**：`app.js` 佔約 43% 程式碼、主函式複雜度極高（archify 分析），改動請先搜尋相關區塊並小範圍修改；`telegram-bot/index.ts` 的 `handleMessage` 也偏複雜。`prototype.html` 為舊原型，可刪除。
 - **架構圖**：重新產生可用 archify（輸出於 `.archify/`，已被分析使用，非應用程式的一部分）。
 
@@ -27,8 +27,8 @@
 | AI 工作區 | 位於任務頁子頁：AI 待辦、處理進度、等待確認、完成四區；任務指示、進度、結果、更新紀錄；複製 JSON／Agent 指令、套用 Agent 更新 |
 | 專案 | 進度自動計算、里程碑點擊切換、未完成任務數 |
 | 會議 | 月曆（翻頁，會議／私人行程雙色圓點）、點日期查看當天行程、新增私人行程（支援多日行程）、即將到來與歷史紀錄、行動項追蹤、**一鍵轉任務** |
-| 文件 | 知識庫卡片、搜尋、標籤篩選、外部連結；上方可切換「文件｜專業工具箱」 |
-| 專業工具箱 | 獨立左側選項（手機由「文件」頁上方切換進入，底部維持 8 項）：內含「AI 跑流程專案工作箱」與「程式碼工作箱」分頁；多工作箱檔案樹、程式碼編輯器、貼上新增、修改區、新舊比對、架構流程、打包成獨立 HTML（隨儀錶板資料同步） |
+| 文件 | 知識庫卡片、搜尋、標籤篩選、外部連結 |
+| 專業工具箱 | 獨立左側連結，點擊開新分頁前往自訂的工具箱網址（於「設定 → 專業工具箱」填寫，不佔用儀錶板儲存與雲端同步流量） |
 | 統計 | **工時統計**：工時記錄、本週工時圖、近四週完成率；**工作報表**：日／週／月切換、完成／到期未完成清單、會議行動項、里程碑、依專案工時、複製摘要、CSV 匯出 |
 | 摸魚區 | 常用網站收藏：卡片式、favicon、點擊開新分頁、新增/編輯/刪除 |
 | 設定 | JSON 匯出／匯入（也可直接把 .json 拖進頁面）、**Supabase 雲端同步**、示範資料、清除資料 |
@@ -45,10 +45,6 @@ auth.js       Supabase Auth 登入、session refresh、登出與載入 app.js
 auth-setup.sql 登入白名單、dashboards RLS 與 RPC 權限
 styles.css    樣式
 app.js        核心邏輯（資料、儲存、互動）
-vault.css     專業工具箱樣式
-vault.js      專業工具箱模組（獨立左側選項，透過 WDVBridge 與 app.js 溝通）
-vault-data.js 專業工具箱內建資料與架構文件（window.WDVaultSeed／WDVaultDocs）
-vault-standalone.js 工作箱「打包 HTML」的獨立檔模板
 telegram-bot/ Telegram → 任務／私人行程／會議（Supabase Edge Function，選用）
 daily-digest/ Supabase Cron → Telegram 每日摘要（Supabase Edge Function，選用）
 mcp-task/     Remote MCP → MCP 交辦的一般任務（Supabase Edge Function，選用）
@@ -215,6 +211,7 @@ https://<你的帳號>.github.io/work-dashboard/
 
 | 日期 | 版本 | 內容 |
 |---|---|---|
+| 2026-12-25 | v1.8.2 | 專業工具箱拆回獨立頁面：移除內嵌 `vault*` 模組與靜態種子，改由「設定」填寫網址並由側邊欄開新分頁開啟 |
 | 2026-12-24 | v1.8 | 專業工具箱獨立側邊選項（文件頁保留切換入口）；程式碼工作箱（修改區、新舊比對、架構流程、獨立 HTML 匯出） |
 | 2026-12-22 | — | 專案交接摘要 `docs/handoff-2026-12-22.html` |
 | 2026-10-28 | — | Supabase Cron 每日 Telegram 摘要、摘要記錄與設定健康檢查；修正拖曳選取時 modal 誤關閉 |
