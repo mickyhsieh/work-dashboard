@@ -59,7 +59,7 @@ var AI_ST = { todo:'AI 待辦', doing:'處理中', waiting:'等待確認', done:
 var AI_STATUSES = ['todo','doing','waiting','done'];
 var PRI = { high:'高', mid:'中', low:'低' };
 var PRI_RANK = { high:0, mid:1, low:2 };
-var TITLES = { overview:'總覽', tasks:'任務', projects:'專案', meetings:'日曆', docs:'文件', stats:'統計', fun:'摸魚區', settings:'設定' };
+var TITLES = { overview:'總覽', tasks:'任務', projects:'專案', meetings:'日曆', docs:'文件', toolbox:'專業工具箱', stats:'統計', fun:'摸魚區', settings:'設定' };
 var LS_KEY = 'wd-v1-state';
 var LS_SYNC = 'wd-sync';
 
@@ -315,6 +315,23 @@ function openToolbox(){
   var w = window.open(u, '_blank');
   if(w) w.opener = null;
 }
+function ensureToolboxFrame(reload){
+  var box = $('#view-toolbox');
+  if(!box) return;
+  var u = getToolboxUrl() || DEFAULT_TOOLBOX_URL;
+  if(!isSafeToolboxUrl(u)){ toast('不支援的網址格式'); return; }
+  var fr = $('#toolbox-frame');
+  if(!fr){
+    fr = document.createElement('iframe');
+    fr.id = 'toolbox-frame';
+    fr.className = 'toolbox-frame';
+    fr.title = '專業工具箱';
+    fr.src = u;
+    box.appendChild(fr);
+  } else if(reload || fr.getAttribute('src') !== u){
+    fr.src = u;
+  }
+}
 function updateNavActive(){
   $$('.nav a').forEach(function(a){ a.classList.toggle('active', a.dataset.view === currentView); });
 }
@@ -323,6 +340,9 @@ function go(view){
   $('#page-title').textContent = (view === 'tasks' && taskArea === 'ai') ? 'AI 工作區'
     : (TITLES[view] || '總覽');
   $$('.view').forEach(function(v){ v.classList.toggle('on', v.id === 'view-' + view); });
+  var content = $('.content');
+  if(content) content.classList.toggle('full-bleed', view === 'toolbox');
+  if(view === 'toolbox') ensureToolboxFrame(false);
   updateNavActive();
   updateTopbarAdd();
   window.scrollTo(0, 0);
@@ -2664,6 +2684,7 @@ document.addEventListener('click', function(e){
       var tu = ($('#toolbox-url') && $('#toolbox-url').value || '').trim();
       if(tu && !isSafeToolboxUrl(tu)){ toast('不支援的網址格式'); break; }
       try{ if(tu) localStorage.setItem(LS_TOOLBOX, tu); else localStorage.removeItem(LS_TOOLBOX); }catch(err){}
+      if($('#toolbox-frame')) ensureToolboxFrame(true);
       toast(tu ? '已儲存工具箱網址' : '已清除工具箱網址');
       break;
     }
